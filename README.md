@@ -7,7 +7,7 @@ occupation, and what the official guidance says, with a source for every answer.
 
 It gives general information from GOV.UK, not immigration advice.
 
-**Status:** in development. The sponsor register loads and updates itself; searching it is next.
+**Status:** in development. You can load the sponsor register and search it; putting it online is next.
 
 **Stack:** Python 3.13 · FastAPI · PostgreSQL 18 with pgvector · SQLAlchemy · Alembic · Docker ·
 GitHub Actions
@@ -60,6 +60,36 @@ Going back rejects the version you left, so the next update doesn't load it agai
 like one entry leaving and another arriving, and two entries with the same name may be different
 companies.
 
+## Search
+
+With the register loaded, open http://localhost:8000/docs, or:
+
+```bash
+curl "http://localhost:8000/v1/sponsors?name=tessco"
+curl "http://localhost:8000/v1/sponsors?name=care&town=leeds&route=skilled%20worker&limit=5"
+curl "http://localhost:8000/v1/data-status"
+```
+
+- Exact names come first, then names that contain the search, then similar spellings.
+- Every answer has its source, its date, and a warning (`is_stale`) if GOV.UK hasn't been checked for
+  24 hours.
+- No match means "not found on the register as of this date", never "not a sponsor": the employer may
+  be listed under another name.
+- Every response has an `X-Request-ID`, which is also in the logs and in error messages. Searches
+  themselves aren't logged.
+
+`uv run python -m evals.sponsor_search` measures it on the full register, using 50 searches written for
+the purpose. On 29 December 2026:
+
+| | Result | Target |
+|---|---|---|
+| Right employer in the top 3 | 44 of 46 (96%) | 95% |
+| Invented employers with no false match | 4 of 4 | |
+| 95% of searches finish within | 48 ms on a development machine | 300 ms |
+
+The two misses are "mircosoft", and "bbc", because the register only has its full name. Very common
+words are slower: "care" matches about 9,000 employers and takes about 0.3 seconds.
+
 ## Develop
 
 Requires [uv](https://docs.astral.sh/uv/) as well.
@@ -84,7 +114,7 @@ uv run uvicorn app.main:create_app --factory --reload
 To change a table, edit `app/db/models.py`, then create a migration and read it before committing:
 
 ```bash
-uv run alembic revision --autogenerate --rev-id 0003 -m "what changed"
+uv run alembic revision --autogenerate --rev-id 0004 -m "what changed"
 ```
 
 A test fails if the models and the migrations don't match.
@@ -99,12 +129,12 @@ start without `DATABASE_URL`.
 ```
 app/          # the web app
 ├── api/      # routes and shared dependencies
-├── core/     # settings
+├── core/     # settings, logging, errors and request IDs
 ├── db/       # tables and connections
 ├── schemas/  # response bodies
-└── services/ # name tidying; lookups, search and answers to come
+└── services/ # employer search and data freshness; answers to come
 ingestion/    # finds, checks and loads GOV.UK data
-evals/        # search and answer quality checks (from stage 7)
+evals/        # search quality checks; answer quality to come
 migrations/   # database changes, in order
 tests/        # mirrors app/ and ingestion/; uses invented employers, not the real register
 ```
