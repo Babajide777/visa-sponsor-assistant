@@ -1,0 +1,143 @@
+name: Deploy
+
+# When CI passes on main: builds one image, tests it, stores it, applies the migrations, tells
+# Render to run it, then checks the live app. Run it by hand with a version to go back to it.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to go back to, such as 1a2b3c4. Leave empty to deploy main.
+        required: false
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/babajide777/visa-sponsor-assistant
+
+jobs:
+  deploy:
+    name: Build, test and deploy
+    # The "push" check matters: a fork can also have a branch called main.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+       && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI tested, not whatever main is by now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Choose the version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          if [ -n "$REQUESTED" ] && ! [[ "$REQUESTED" =~ ^[0-9a-f]{7}$ ]]; then
+            echo "::error::A version is the first 7 characters of a commit."
+            exit 1
+          fi
+          echo "version=${REQUESTED:-$(git rev-parse HEAD | cut -c1-7)}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to the image registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build
+        if: ${{ !inputs.version }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker build -t "$IMAGE:$VERSION" --build-arg "APP_VERSION=$VERSION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" .
+
+      - name: Test the image before anyone uses it
+        if: ${{ !inputs.version }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./ops/test_image.sh "$IMAGE:$VERSION" "$VERSION"
+
+      - name: Store the image
+        if: ${{ !inputs.version }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+
+      - name: Find the exact image
+        id: image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker pull -q "$IMAGE:$VERSION"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Version \`$VERSION\` is \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Before the new app starts, so the old app must also work with the new tables. Going back
+      # to an older app leaves the tables as they are for the same reason.
+      - name: Apply the migrations
+        id: migrate
+        if: ${{ !inputs.version }}
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            if [ -n "$HOOK" ]; then
+              echo "::error::MIGRATIONS_DATABASE_URL isn't set, so nothing was deployed."
+              exit 1
+            fi
+            echo "::notice::Not set up yet, so the image was stored but not used. See docs/runbook.md."
+            exit 0
+          fi
+          docker run --rm -e DATABASE_URL "$DIGEST" alembic upgrade head
+
+      - name: Deploy to Render
+        id: render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL isn't set, so Render wasn't told. See docs/runbook.md."
+            exit 0
+          fi
+          image=$(jq -rn --arg v "$DIGEST" '$v | @uri')
+          curl -fsS -X POST "$HOOK&imgURL=$image" > /dev/null
+          echo "started=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install uv
+        if: steps.render.outputs.started
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Check the live app
+        if: steps.render.outputs.started
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$LIVE_URL" ]; then
+            echo "::error::The LIVE_URL variable isn't set, so nobody checked the new version."
+            exit 1
+          fi
+          uv run --locked --no-dev python -m ops.smoke_test "$LIVE_URL" --version "$VERSION" --wait 600

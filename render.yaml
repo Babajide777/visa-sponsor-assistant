@@ -1,0 +1,21 @@
+# Render Blueprint: Render reads this file to create the service.
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: visa-sponsor-assistant
+    runtime: image
+    image:
+      url: ghcr.io/babajide777/visa-sponsor-assistant:latest
+    plan: free
+    region: frankfurt # the nearest to the UK; the database is in the same city
+    # Not /health/ready: that would keep the database awake and use up its free hours.
+    healthCheckPath: /health/live
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        sync: false # Render asks for it. Use the visa_api login, which can only read
+      - key: ENABLE_DOCS
+        value: "true"
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP # Render is behind Cloudflare, which always sets this itself
