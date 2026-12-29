@@ -41,6 +41,16 @@ services:
       db:
         condition: service_healthy
 
+  # The sponsor register job: docker compose run --rm ingest update
+  ingest:
+    <<: *app
+    profiles: ["jobs"]
+    entrypoint: ["python", "-m", "ingestion"]
+    command: ["--help"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
     <<: *app
     ports:
