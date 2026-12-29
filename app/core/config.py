@@ -9,6 +9,7 @@ from sqlalchemy import make_url
 from sqlalchemy.exc import ArgumentError
 
 Environment = Literal["local", "test", "production"]
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 # Hosts such as Neon give plain postgresql:// addresses, which SQLAlchemy would open with
 # psycopg2. This app installs psycopg 3.
@@ -34,6 +35,9 @@ class Settings(BaseSettings):
 
     # Give up on an unreachable database after this long, instead of hanging.
     database_connect_timeout_seconds: int = Field(default=5, ge=1)
+
+    log_level: LogLevel = "INFO"
+    log_json: bool = True
 
     # Defaults to on everywhere except production.
     enable_docs: bool | None = None

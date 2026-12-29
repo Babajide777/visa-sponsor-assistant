@@ -25,7 +25,7 @@ def test_ready_when_the_database_answers(client: TestClient) -> None:
     }
 
 
-def test_alive_but_not_ready_when_the_database_is_down(caplog: pytest.LogCaptureFixture) -> None:
+def test_alive_but_not_ready_when_the_database_is_down(capsys: pytest.CaptureFixture[str]) -> None:
     settings = Settings(environment="test", database_url=SecretStr(UNREACHABLE_URL))
 
     with TestClient(create_app(settings)) as client:
@@ -35,8 +35,9 @@ def test_alive_but_not_ready_when_the_database_is_down(caplog: pytest.LogCapture
     assert ready.status_code == 503
     assert ready.json()["checks"] == {"database": "fail"}
     assert "127.0.0.1" not in ready.text  # the reason is for the logs, not the public
-    assert "Database check failed" in caplog.text
-    assert "hunter2" not in caplog.text
+    logs = capsys.readouterr().out
+    assert "database_check_failed" in logs
+    assert "hunter2" not in logs
 
 
 @pytest.mark.parametrize(("environment", "expected"), [("local", 200), ("production", 404)])

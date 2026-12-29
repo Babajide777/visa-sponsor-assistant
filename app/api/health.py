@@ -4,16 +4,15 @@
 - /health/ready: the database answers, so the app can serve requests.
 """
 
-import logging
-
 from fastapi import APIRouter, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import EngineDep, SettingsDep
+from app.core.logging import get_logger
 from app.schemas.health import LivenessResponse, ReadinessResponse
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -35,7 +34,7 @@ def ready(response: Response, engine: EngineDep, settings: SettingsDep) -> Readi
             connection.execute(text("SELECT 1"))
     except SQLAlchemyError as error:
         # The reason goes to the logs only: it can name the database host and user.
-        logger.error("Database check failed: %s", error)
+        logger.error("database_check_failed", error=str(error))
         is_ready = False
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     else:

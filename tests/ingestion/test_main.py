@@ -5,7 +5,7 @@ from sqlalchemy import Engine
 
 from app.core.config import get_settings
 from ingestion.__main__ import main
-from tests.ingestion.conftest import FakeGovUk
+from tests.fake_govuk import FakeGovUk
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,51 @@
+search,expected,kind
+Google (UK) Limited,Google (UK) Limited,exact name
+rolls-royce plc,Rolls-Royce plc,exact name
+Monzo Bank Ltd,Monzo Bank Ltd,exact name
+University of Oxford,University of Oxford,exact name
+MARKS AND SPENCER GROUP PLC,Marks and Spencer Group Plc,exact name
+Jaguar Land Rover Limited,Jaguar Land Rover Limited,exact name
+HC-One Limited,HC-One Limited,exact name
+British Airways PLC,British Airways PLC,exact name
+hsbc holdings,HSBC Holdings plc,exact name
+Ernst and Young LLP,Ernst & Young,exact name
+tessco,Tesco Stores Limited,typing mistake
+deloite,Deloitte LLP,typing mistake
+acenture,Accenture (UK) Limited,typing mistake
+astra zenica,AstraZeneca UK Limited,typing mistake
+barcleys bank,Barclays Bank PLC,typing mistake
+vodaphone,Vodafone Limited,typing mistake
+cap gemini,Capgemini UK PLC,typing mistake
+mircosoft,Microsoft Limited,typing mistake
+star ling bank,Starling Bank Limited,typing mistake
+unilver,Unilever UK Limited,typing mistake
+sky scanner,Skyscanner Limited,typing mistake
+bloomburg,Bloomberg LP,typing mistake
+nisan motor manufacturing,Nissan Motor Manufacturing (UK) Ltd,typing mistake
+universty of manchester,The University of Manchester,typing mistake
+goldman sacks,Goldman Sachs International,typing mistake
+revolute,Revolut Ltd,typing mistake
+bp,BP plc,short name
+kpmg,KPMG LLP,short name
+asda,Asda Stores Ltd,short name
+ibm,IBM UK Ltd,short name
+arup,Ove Arup and Partners International Ltd,short name
+itv,ITV plc,short name
+gsk,GSK Plc,short name
+lidl,Lidl Great Britain Limited,short name
+aldi,Aldi Stores Limited,short name
+arm,Arm Limited,short name
+nandos,Nando's Ltd,short name
+bupa,Bupa,short name
+sainsburys,J Sainsbury Plc,trading name
+mcdonalds,McDonald's Restaurants Limited,trading name
+jp morgan,"JPMorgan Chase Bank, National Association",trading name
+easyjet,EasyJet Airline Company Limited,trading name
+pricewaterhouse coopers,PricewaterhouseCoopers LLP,trading name
+pret,Pret a Manger (Europe) Limited,trading name
+bbc,British Broadcasting Corporation,trading name
+uni of cambridge,The University of Cambridge,trading name
+zzyzx quantum llamas,,no such employer
+qwertyuiop trading,,no such employer
+vexilor bramblewick,,no such employer
+12345678 holdings,,no such employer
