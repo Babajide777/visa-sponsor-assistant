@@ -101,3 +101,33 @@ class IngestionRun(Base):
     rows_added: Mapped[int | None]
     rows_removed: Mapped[int | None]
     error: Mapped[str | None]
+
+
+class Sponsor(Base):
+    """One entry in the register. It has no ID there, so a changed name looks like a new entry."""
+
+    __tablename__ = "sponsors"
+    __table_args__ = (
+        # Each entry can be on the register once at a time.
+        Index(
+            "uq_sponsors_listed_entry",
+            "name",
+            "town",
+            "county",
+            "type_rating",
+            "route",
+            unique=True,
+            postgresql_where=text("removed_version_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    name: Mapped[str]
+    search_name: Mapped[str]
+    # Empty text when GOV.UK leaves them blank.
+    town: Mapped[str]
+    county: Mapped[str]
+    type_rating: Mapped[str]
+    route: Mapped[str]
+    added_version_id: Mapped[int] = mapped_column(ForeignKey("source_versions.id"))
+    removed_version_id: Mapped[int | None] = mapped_column(ForeignKey("source_versions.id"))

@@ -5,7 +5,7 @@ from sqlalchemy import Connection, inspect, text
 
 from app.core.config import get_settings
 
-TABLES = {"sources", "source_versions", "ingestion_runs"}
+TABLES = {"sources", "source_versions", "ingestion_runs", "sponsors"}
 
 
 def _extensions(connection: Connection) -> set[str]:
