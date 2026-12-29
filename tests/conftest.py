@@ -13,6 +13,8 @@ from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from app.core.config import Settings
 from app.db.engine import make_engine
 from app.main import create_app
+from ingestion.update import Limits, update_register
+from tests.fake_govuk import FakeGovUk
 from tests.helpers import ALEMBIC_INI
 
 
@@ -63,3 +65,11 @@ def migrated(engine: Engine, alembic_config: Config) -> Iterator[Connection]:
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as client:
         yield client
+
+
+@pytest.fixture
+def loaded(engine: Engine, migrated: Connection) -> FakeGovUk:
+    """The sample register is loaded. Returns the stand-in for GOV.UK, to publish changes."""
+    govuk = FakeGovUk()
+    update_register(engine, govuk.client(), limits=Limits(min_entries=1, max_removed=1))
+    return govuk

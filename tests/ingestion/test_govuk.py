@@ -4,7 +4,7 @@ import httpx2
 import pytest
 
 from ingestion.errors import UpdateError
-from tests.ingestion.conftest import FILE_URL, FakeGovUk, page
+from tests.fake_govuk import FILE_URL, FakeGovUk, page
 
 PAGE_URL = "https://www.gov.uk/government/publications/register"
 

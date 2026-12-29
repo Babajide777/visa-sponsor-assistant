@@ -119,6 +119,14 @@ class Sponsor(Base):
             unique=True,
             postgresql_where=text("removed_version_id IS NULL"),
         ),
+        # Finds similar spellings, exact names and parts of names (pg_trgm).
+        Index(
+            "ix_sponsors_search_name",
+            "search_name",
+            postgresql_using="gin",
+            postgresql_ops={"search_name": "gin_trgm_ops"},
+            postgresql_where=text("removed_version_id IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

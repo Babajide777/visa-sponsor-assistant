@@ -8,6 +8,7 @@ x-app: &app
   image: visa-sponsor-assistant:local
   environment:
     ENVIRONMENT: ${ENVIRONMENT:-local}
+    LOG_JSON: ${LOG_JSON:-false}
     # Inside Compose the database is "db", not localhost, so this replaces the one in .env.
     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
 

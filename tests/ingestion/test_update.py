@@ -10,7 +10,7 @@ from sqlalchemy import Engine, text
 from ingestion import sponsors
 from ingestion.errors import RejectedError, UpdateError
 from ingestion.update import Limits, Outcome, roll_back, update_register
-from tests.ingestion.conftest import FakeGovUk, entries
+from tests.fake_govuk import FakeGovUk, entries
 
 LIMITS = Limits(min_entries=5, max_removed=0.2)
 TEN = [f"Employer {number}" for number in range(10)]
