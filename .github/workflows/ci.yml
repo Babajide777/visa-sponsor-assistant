@@ -85,6 +85,11 @@ jobs:
           docker run --rm $image test ! -e /app/.env
           docker run --rm $image sh -c '! command -v pytest'
 
+      - name: The update job starts, and has nothing to roll back to
+        run: |
+          if docker compose run --rm ingest rollback > out.txt 2>&1; then exit 1; fi
+          grep -q "no earlier version" out.txt
+
       - name: Image refuses to start without a database address
         run: |
           if docker run --rm visa-sponsor-assistant:local > out.txt 2>&1; then exit 1; fi

@@ -18,7 +18,7 @@ def session(migrated: Connection) -> Session:
 
 @pytest.fixture
 def source(session: Session) -> Source:
-    return _add_source(session, "sponsor_register")
+    return _add_source(session, "some_register")
 
 
 def _add_source(session: Session, key: str, **changes: Any) -> Source:
@@ -64,7 +64,7 @@ def test_each_source_has_its_own_live_version(session: Session, source: Source) 
     [
         ({"kind": "blog"}, "ck_sources_kind"),
         ({"max_age_hours": 0}, "ck_sources_max_age_hours"),
-        ({"key": "sponsor_register"}, "uq_sources_key"),
+        ({"key": "some_register"}, "uq_sources_key"),
     ],
 )
 @pytest.mark.usefixtures("source")
