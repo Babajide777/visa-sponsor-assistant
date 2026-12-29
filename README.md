@@ -7,10 +7,11 @@ occupation, and what the official guidance says, with a source for every answer.
 
 It gives general information from GOV.UK, not immigration advice.
 
-**Status:** in development. You can load the sponsor register and search it; putting it online is next.
+**Status:** in development. The employer search works, with a register that updates itself every 6 hours. Salary
+rules are next.
 
 **Stack:** Python 3.13 · FastAPI · PostgreSQL 18 with pgvector · SQLAlchemy · Alembic · Docker ·
-GitHub Actions
+GitHub Actions · Render · Neon
 
 ## Run it
 
@@ -90,6 +91,24 @@ the purpose. On 29 December 2026:
 The two misses are "mircosoft", and "bbc", because the register only has its full name. Very common
 words are slower: "care" matches about 9,000 employers and takes about 0.3 seconds.
 
+## Deployment
+
+```
+merge to main ─> CI passes ─> build and test one image ─> migrate the database ─> Render ─> check the live app
+every 6 hours ─> load the newest register ─> check the live app ─> heartbeat
+```
+
+- **One image, tested first.** The image runs against a throwaway database before it's stored, and Render
+  runs that exact image. Going back to an older version doesn't rebuild anything.
+- **Three database logins.** The API can only read, the update job can change data but not tables, and only
+  the migrations can change tables. The tests run with the same access.
+- **Someone finds out when it breaks.** A failed update or deployment sends an email. An outside service
+  sends one if updates stop altogether.
+- **A limit on requests.** 60 a minute for each visitor and 300 for everyone, counted in memory. Visitors'
+  addresses are never saved or logged.
+
+[The runbook](docs/runbook.md) covers the setup, going back to an earlier version and broken updates.
+
 ## Develop
 
 Requires [uv](https://docs.astral.sh/uv/) as well.
@@ -114,10 +133,11 @@ uv run uvicorn app.main:create_app --factory --reload
 To change a table, edit `app/db/models.py`, then create a migration and read it before committing:
 
 ```bash
-uv run alembic revision --autogenerate --rev-id 0004 -m "what changed"
+uv run alembic revision --autogenerate --rev-id 0005 -m "what changed"
 ```
 
-A test fails if the models and the migrations don't match.
+A test fails if the models and the migrations don't match, or if a new table doesn't say what each
+database login can do with it.
 
 ## Settings
 
@@ -135,8 +155,10 @@ app/          # the web app
 └── services/ # employer search and data freshness; answers to come
 ingestion/    # finds, checks and loads GOV.UK data
 evals/        # search quality checks; answer quality to come
+ops/          # checks on the image and on the live app
+docs/         # the runbook
 migrations/   # database changes, in order
-tests/        # mirrors app/ and ingestion/; uses invented employers, not the real register
+tests/        # mirrors the folders above; uses invented employers, not the real register
 ```
 
 ## Data and licence
