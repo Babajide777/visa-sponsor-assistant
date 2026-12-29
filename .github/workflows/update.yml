@@ -1,0 +1,94 @@
+name: Update data
+
+# Loads the newest GOV.UK data every 6 hours, then checks the live app. If this fails, GitHub
+# emails the person who last changed the schedule. If it never runs at all, the heartbeat does.
+on:
+  schedule:
+    - cron: "17 */6 * * *" # an odd minute, because GitHub is busiest on the hour
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [update, dry-run, accept, rollback, test-the-alert]
+        default: update
+      version:
+        description: For "accept" only, the number of the rejected version you have checked
+        required: false
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ACTION: ${{ inputs.action || 'update' }}
+
+jobs:
+  update:
+    name: Update the live data
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Is it set up?
+        id: setup
+        env:
+          DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::INGEST_DATABASE_URL isn't set, so nothing was updated. See docs/runbook.md."
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.done
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        if: steps.setup.outputs.done
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Run the job
+        if: steps.setup.outputs.done
+        env:
+          DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          run() { uv run --locked --no-dev python -m ingestion "$@"; }
+          case "$ACTION" in
+            update) run update ;;
+            dry-run) run update --dry-run ;;
+            accept) run update --accept "$VERSION" ;;
+            rollback) run rollback ;;
+            test-the-alert) echo "::error::This is a test. You should get an email."; exit 1 ;;
+          esac
+
+      - name: Check the live app
+        if: steps.setup.outputs.done
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: |
+          if [ -z "$LIVE_URL" ]; then
+            echo "::notice::The LIVE_URL variable isn't set, so only the database was updated."
+            exit 0
+          fi
+          uv run --locked --no-dev python -m ops.smoke_test "$LIVE_URL"
+
+      # An outside service expects this. It sends an email when it stops coming, which also
+      # catches GitHub not running the schedule.
+      - name: Report success to the heartbeat
+        if: steps.setup.outputs.done && (env.ACTION == 'update' || env.ACTION == 'accept')
+        env:
+          HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
+        run: |
+          if [ -z "$HEARTBEAT_URL" ]; then
+            echo "::warning::HEARTBEAT_URL isn't set, so nobody notices if the schedule stops."
+            exit 0
+          fi
+          curl -fsS --retry 5 --max-time 10 "$HEARTBEAT_URL" > /dev/null
