@@ -90,6 +90,11 @@ jobs:
           if docker compose run --rm ingest rollback > out.txt 2>&1; then exit 1; fi
           grep -q "no earlier version" out.txt
 
+      - name: Search says so when nothing has been loaded
+        run: |
+          curl -s "http://127.0.0.1:8000/v1/sponsors?name=acme" | jq -e '.error.code == "data_not_loaded"'
+          curl -fsS http://127.0.0.1:8000/v1/data-status | jq -e '.is_stale'
+
       - name: Image refuses to start without a database address
         run: |
           if docker run --rm visa-sponsor-assistant:local > out.txt 2>&1; then exit 1; fi
