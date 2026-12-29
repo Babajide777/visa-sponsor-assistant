@@ -24,7 +24,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["app", "ingestion", "evals"]
+packages = ["app", "ingestion", "evals", "ops"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -49,7 +49,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "evals", "ingestion", "tests"]
+known-first-party = ["app", "evals", "ingestion", "ops", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004"]
@@ -59,7 +59,7 @@ known-first-party = ["app", "evals", "ingestion", "tests"]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "evals", "ingestion", "migrations", "tests"]
+files = ["app", "evals", "ingestion", "migrations", "ops", "tests"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -72,7 +72,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 
 [tool.coverage.run]
-source = ["app", "evals", "ingestion"]
+source = ["app", "evals", "ingestion", "ops"]
 branch = true
 
 [tool.coverage.report]

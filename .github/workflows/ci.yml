@@ -85,6 +85,9 @@ jobs:
           docker run --rm $image test ! -e /app/.env
           docker run --rm $image sh -c '! command -v pytest'
 
+      - name: Image works as it runs when live, with a login that can only read
+        run: ./ops/test_image.sh visa-sponsor-assistant:local dev
+
       - name: The update job starts, and has nothing to roll back to
         run: |
           if docker compose run --rm ingest rollback > out.txt 2>&1; then exit 1; fi

@@ -39,6 +39,10 @@ COPY migrations ./migrations
 COPY ingestion ./ingestion
 COPY app ./app
 
+# Which commit this is. /health/ready reports it, so a deployment can check it's really live.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+
 USER app
 
 EXPOSE 8000
