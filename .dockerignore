@@ -1,0 +1,10 @@
+# Send only what the image needs, so secrets can't end up in it.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!app
+!ingestion
+!migrations
+**/__pycache__
+**/*.py[cod]

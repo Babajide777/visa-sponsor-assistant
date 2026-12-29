@@ -1,0 +1,54 @@
+name: visa-sponsor
+
+# Local development only. Ports bind to 127.0.0.1, so nothing is reachable from
+# other machines on your network.
+
+x-app: &app
+  build: .
+  image: visa-sponsor-assistant:local
+  environment:
+    ENVIRONMENT: ${ENVIRONMENT:-local}
+    # Inside Compose the database is "db", not localhost, so this replaces the one in .env.
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+
+services:
+  db:
+    # The PostgreSQL and pgvector versions that Neon runs. Check Neon before changing them.
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # From version 18 the volume goes here, not in /var/lib/postgresql/data.
+      - db:/var/lib/postgresql
+    healthcheck:
+      # -h makes this wait for the real server: the first start runs a temporary one
+      # that only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Runs once, then stops. The API waits for it to succeed.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db:

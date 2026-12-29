@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, type-check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      db:
+        image: pgvector/pgvector:0.8.7-pg18 # same as docker-compose.yml
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install Python and dependencies
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run ruff check --output-format=github .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      - name: Migrations run on an empty database
+        run: uv run alembic upgrade head
+
+      - name: Tests
+        run: uv run pytest --cov --cov-report=term-missing
+
+  docker:
+    name: Fresh clone runs with the README steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: CI and Compose use the same database image
+        run: test "$(grep -ho 'pgvector/pgvector:[^ ]*' docker-compose.yml .github/workflows/ci.yml | grep -v '\[' | sort -u | wc -l)" = 1
+
+      - name: Start everything
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/health/ready
+
+      - name: Image is non-root and holds no settings file or dev tools
+        run: |
+          image=visa-sponsor-assistant:local
+          test "$(docker run --rm $image id -u)" = "10001"
+          docker run --rm $image test ! -e /app/.env
+          docker run --rm $image sh -c '! command -v pytest'
+
+      - name: Image refuses to start without a database address
+        run: |
+          if docker run --rm visa-sponsor-assistant:local > out.txt 2>&1; then exit 1; fi
+          grep -q database_url out.txt
+
+      - name: Database down means alive but not ready
+        run: |
+          docker compose stop db
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health/live)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health/ready)" = 503
+          docker compose start db
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/health/ready
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
