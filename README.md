@@ -31,7 +31,11 @@ This starts PostgreSQL, applies the migrations, then starts the API:
 | http://localhost:8000/health/ready | The app can reach the database |
 | http://localhost:8000/docs | The API documentation |
 
-`docker compose down` stops everything and keeps the data. Adding `-v` deletes the data too.
+To look at the tables in a browser, run `docker compose --profile tools up -d`, open
+http://localhost:8080/?pgsql=db&username=visa&db=visa and enter the password from `.env`.
+
+`docker compose --profile tools down` stops everything and keeps the data. Adding `-v`
+deletes the data too.
 
 ## Sponsor register
 

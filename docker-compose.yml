@@ -60,5 +60,20 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # See the tables at http://localhost:8080. Opt-in: docker compose --profile tools up -d
+  adminer:
+    image: adminer:6.3.4
+    profiles: ["tools"]
+    # The image listens on IPv6 by default, which fails where Docker has no IPv6.
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "/var/www/html"]
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   db:
