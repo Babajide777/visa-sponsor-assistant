@@ -34,14 +34,34 @@ def empty_database_url() -> Iterator[str]:
         admin.dispose()
 
 
-@pytest.fixture
-def settings(empty_database_url: str) -> Settings:
-    return Settings(environment="test", database_url=SecretStr(empty_database_url))
+def _settings(url: str, role: str | None = None) -> Settings:
+    if role:
+        url = (
+            make_url(url)
+            .update_query_dict({"options": f"-c role={role}"})
+            .render_as_string(hide_password=False)
+        )
+    return Settings(environment="test", database_url=SecretStr(url))
 
 
 @pytest.fixture
-def engine(settings: Settings) -> Iterator[Engine]:
-    engine = make_engine(settings)
+def settings(empty_database_url: str, migrated: Connection) -> Settings:
+    """The app's settings. As in production, it can only read."""
+    return _settings(empty_database_url, "visa_api")
+
+
+@pytest.fixture
+def owner_engine(empty_database_url: str) -> Iterator[Engine]:
+    """Can do anything. For migrations, and for tests that arrange data by hand."""
+    engine = make_engine(_settings(empty_database_url))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def engine(empty_database_url: str, migrated: Connection) -> Iterator[Engine]:
+    """Has the update job's access, as in production."""
+    engine = make_engine(_settings(empty_database_url, "visa_ingest"))
     yield engine
     engine.dispose()
 
@@ -52,9 +72,9 @@ def alembic_config() -> Config:
 
 
 @pytest.fixture
-def migrated(engine: Engine, alembic_config: Config) -> Iterator[Connection]:
+def migrated(owner_engine: Engine, alembic_config: Config) -> Iterator[Connection]:
     """A connection to a database with every migration applied."""
-    with engine.connect() as connection:
+    with owner_engine.connect() as connection:
         alembic_config.attributes["connection"] = connection
         command.upgrade(alembic_config, "head")
         connection.commit()
@@ -68,7 +88,7 @@ def client(settings: Settings) -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def loaded(engine: Engine, migrated: Connection) -> FakeGovUk:
+def loaded(engine: Engine) -> FakeGovUk:
     """The sample register is loaded. Returns the stand-in for GOV.UK, to publish changes."""
     govuk = FakeGovUk()
     update_register(engine, govuk.client(), limits=Limits(min_entries=1, max_removed=1))
