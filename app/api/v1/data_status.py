@@ -11,7 +11,7 @@ router = APIRouter(tags=["data status"])
 @router.get(
     "/data-status",
     summary="How fresh the data is",
-    responses=error_responses(500, 503),
+    responses=error_responses(429, 500, 503),
 )
 def data_status(engine: EngineDep) -> DataStatusResponse:
     with engine.connect() as connection:

@@ -8,6 +8,7 @@ from app.schemas.error import ErrorResponse
 
 _DESCRIPTIONS: dict[int, str] = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: "Validation error",
+    status.HTTP_429_TOO_MANY_REQUESTS: "Too many requests",
     status.HTTP_500_INTERNAL_SERVER_ERROR: "Unexpected server error",
     status.HTTP_503_SERVICE_UNAVAILABLE: "The data isn't available",
 }

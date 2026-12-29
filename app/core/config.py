@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     # Defaults to on everywhere except production.
     enable_docs: bool | None = None
 
+    # Requests a minute to everything that uses the database.
+    rate_limit_per_visitor: int = Field(default=60, ge=1)
+    rate_limit_in_total: int = Field(default=300, ge=1)
+    # Behind a proxy, the header holding the visitor's address. Only use one that the proxy always
+    # overwrites: otherwise anyone can send a different address each time and avoid the limit.
+    client_ip_header: str | None = None
+
     @property
     def docs_enabled(self) -> bool:
         if self.enable_docs is not None:

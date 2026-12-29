@@ -40,6 +40,13 @@ class InvalidSearchError(AppError):
     code = "invalid_search"
 
 
+class RateLimitedError(AppError):
+    """Too many requests in the last minute."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    code = "rate_limited"
+
+
 class DataNotLoadedError(AppError):
     """The first update hasn't run yet."""
 

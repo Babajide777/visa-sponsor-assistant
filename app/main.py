@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
+from app.core.rate_limit import RateLimiter
 from app.db.engine import make_engine
 
 logger = get_logger(__name__)
@@ -38,6 +39,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.engine = make_engine(settings)
+    app.state.rate_limiter = RateLimiter(
+        per_visitor=settings.rate_limit_per_visitor, in_total=settings.rate_limit_in_total
+    )
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

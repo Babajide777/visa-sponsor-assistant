@@ -15,7 +15,7 @@ _NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]+$"
 @router.get(
     "",
     summary="Search the register of licensed sponsors by employer name",
-    responses=error_responses(422, 500, 503),
+    responses=error_responses(422, 429, 500, 503),
 )
 def search(  # noqa: PLR0913, PLR0917 - one parameter for each query parameter
     engine: EngineDep,

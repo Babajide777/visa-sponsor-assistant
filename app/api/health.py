@@ -1,14 +1,16 @@
 """Unversioned health checks for Docker and the hosting platform.
 
-- /health/live:  the process is up. Never touches the database.
+- /health/live:  the process is up. Never touches the database, so the host can call it often
+                 without keeping a sleeping database awake.
 - /health/ready: the database answers, so the app can serve requests.
 """
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.deps import EngineDep, SettingsDep
+from app.api.deps import EngineDep, SettingsDep, limit_rate
+from app.api.responses import error_responses
 from app.core.logging import get_logger
 from app.schemas.health import LivenessResponse, ReadinessResponse
 
@@ -26,7 +28,11 @@ async def live() -> LivenessResponse:
 @router.get(
     "/ready",
     summary="Readiness probe",
-    responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadinessResponse}},
+    dependencies=[Depends(limit_rate)],
+    responses={
+        **error_responses(429),
+        status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadinessResponse},
+    },
 )
 def ready(response: Response, engine: EngineDep, settings: SettingsDep) -> ReadinessResponse:
     try:
